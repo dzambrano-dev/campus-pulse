@@ -1,32 +1,24 @@
-/**
- * getEvent.js
- * API call for fetching a single event
- */
-
-
 import { json, jsonError, getSessionUser } from "../utils.js";
 
+// Campus events are visible to signed-in users with a profile.
+export async function resolveEventAccess(request, env) {
+	const userId = await getSessionUser(request, env);
+	if (!userId) return { error: jsonError("Invalid session", 401) };
+	const user = await env.USERS.get(userId, "json");
+	if (!user) return { error: jsonError("Invalid session", 401) };
+	const id = new URL(request.url).searchParams.get("id");
+	if (!id) return { error: jsonError("Missing event ID", 400) };
+	const event = await env.EVENTS.get(id, "json");
+	if (!event) return { error: jsonError("Event not found", 404) };
+	return { id, event, user, userId };
+}
 
 export async function getEvent(request, env) {
-	// Only allow GET requests
 	if (request.method !== "GET") return jsonError("Method not allowed", 405);
 
 	try {
-		// Authenticate session
-		const username = await getSessionUser(request, env);
-		if (!username) return jsonError("Invalid session", 401);
-
-		// Parse ID from query
-		const url = new URL(request.url);
-		const id = url.searchParams.get("id");
-		if (!id) return jsonError("Missing event ID", 400);
-
-		// Fetch event from KV
-		const event = await env.EVENTS.get(id, "json");
-		if (!event) return jsonError("Event not found", 404);
-
-		// Return event
-		return json({ id: event.id || id, ...event });
+		const { id, event, error } = await resolveEventAccess(request, env);
+		return error || json({ ...event, id });
 	} catch (err) {
 		console.error("getEvent error:", err);
 		return jsonError("Failed to load event");

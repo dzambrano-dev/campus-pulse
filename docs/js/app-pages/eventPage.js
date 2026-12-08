@@ -26,15 +26,19 @@ export async function loadEventPage(eventId) {
     const container = document.getElementById("event-page-container");
     const eventPageError = document.getElementById("event-page-error");
     if (!container) return;
+    showError(eventPageError, "");
     container.innerHTML = "";
+    const pending = document.createComment("Loading event");
+    container.append(pending);
 
     try {
-        const endpoint = `${API}/get-event?id=${eventId}`;
+        const endpoint = `${API}/get-event?id=${encodeURIComponent(eventId)}`;
         const response = await fetch(endpoint, {
             method: "GET",
             credentials: "include"
         });
 
+        if (!pending.isConnected) return;
         if (!response.ok) {
             const message = response.status === 404 ? "Event not found" : "Failed to load event"
             showError(eventPageError, message);
@@ -42,7 +46,7 @@ export async function loadEventPage(eventId) {
         }
 
         const event = await safeJson(response);
-        if (!event) {
+        if (!event?.id) {
             showError(eventPageError, "Event not found");
             return;
         }
@@ -52,10 +56,10 @@ export async function loadEventPage(eventId) {
         const userData = await safeJson(userResponse);
 
         // Display event
-        renderEvent(event, userData);
+        if (pending.isConnected) renderEvent(event, userData);
     } catch (error) {
         console.error("Failed to load event:", error);
-        showError(eventPageError, "Failed to load event");
+        if (pending.isConnected) showError(eventPageError, "Failed to load event");
     }
 }
 
@@ -121,6 +125,21 @@ function renderEvent(event, userData) {
 
                 ${renderTags(event.tags || [])}
 
+                <section class="event-page-section event-discussion" aria-labelledby="discussion-heading">
+                    <h2 id="discussion-heading">Discussion</h2>
+                    <p class="discussion-status" role="status"></p>
+                    <ul class="discussion-messages"></ul>
+                    <form>
+                        <label for="discussion-text">Question or comment</label>
+                        <textarea id="discussion-text" rows="3" required></textarea>
+                        <div class="event-page-actions">
+                            <button type="submit" class="primary-button">Post message</button>
+                            <button type="button" class="secondary-button">Refresh</button>
+                        </div>
+                        <p class="discussion-feedback" role="status"></p>
+                    </form>
+                </section>
+
                 ${canDelete ? renderDeleteButton() : ""}
             </div>
         </article>
@@ -133,8 +152,90 @@ function renderEvent(event, userData) {
     }, { once: true });
 
     attachEventPageButtons(event, canDelete);
+    attachDiscussion(container.querySelector(".event-discussion"), event.id);
 }
 
+function attachDiscussion(section, eventId) {
+    const endpoint = `${API}/discussion?id=${encodeURIComponent(eventId)}`;
+    const list = section.querySelector(".discussion-messages");
+    const status = section.querySelector(".discussion-status");
+    const feedback = section.querySelector(".discussion-feedback");
+    const form = section.querySelector("form");
+    const draft = section.querySelector("textarea");
+    const submit = form.querySelector('button[type="submit"]');
+    const refresh = form.querySelector('button[type="button"]');
+
+    async function loadMessages() {
+        refresh.disabled = true;
+        submit.disabled = true;
+        status.textContent = "Loading discussion…";
+        try {
+            const response = await fetch(endpoint, { credentials: "include", cache: "no-store" });
+            const data = await safeJson(response);
+            if (!response.ok || !Array.isArray(data?.messages)) {
+                throw new Error(data?.error || "Could not load discussion.");
+            }
+            list.replaceChildren(...data.messages.map(renderMessage));
+            status.textContent = data.messages.length ? "" : "No messages yet. Start the discussion.";
+        } catch (error) {
+            status.textContent = error.message;
+        } finally {
+            refresh.disabled = false;
+            submit.disabled = false;
+        }
+    }
+
+    refresh.addEventListener("click", loadMessages);
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (submit.disabled) return;
+        const text = draft.value.trim();
+        if (!text || Array.from(text).length > 500) {
+            feedback.textContent = "Enter a message between 1 and 500 characters.";
+            return;
+        }
+        submit.disabled = true;
+        refresh.disabled = true;
+        draft.readOnly = true;
+        feedback.textContent = "Posting…";
+        try {
+            const response = await fetch(endpoint, {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text })
+            });
+            if (!response.ok) {
+                const data = await safeJson(response);
+                throw new Error(data?.error || "Could not post your message.");
+            }
+            draft.value = "";
+            feedback.textContent = "Message posted.";
+            await loadMessages();
+        } catch (error) {
+            feedback.textContent = error.message;
+        } finally {
+            submit.disabled = false;
+            refresh.disabled = false;
+            draft.readOnly = false;
+        }
+    });
+    loadMessages();
+}
+
+function renderMessage(message) {
+    const item = document.createElement("li");
+    const author = document.createElement("strong");
+    author.textContent = `@${message.username}`;
+    const time = document.createElement("time");
+    const date = new Date(message.createdAt);
+    time.dateTime = date.toISOString();
+    time.textContent = date.toLocaleString();
+    const text = document.createElement("p");
+    text.textContent = message.text;
+    item.append(author, time, text);
+    return item;
+}
 
 function renderTags(tags) {
     if (!Array.isArray(tags) || tags.length === 0) return "";

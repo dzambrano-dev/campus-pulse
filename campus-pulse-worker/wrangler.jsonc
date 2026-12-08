@@ -13,6 +13,18 @@
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
+	"vars": {
+		"MICROSOFT_TENANT_ID": "d175679b-acd3-4644-be82-af041982977a",
+		"MICROSOFT_SPA_CLIENT_ID": "c066d985-9f9b-45b2-b198-8c4b7147f8bb",
+		"MICROSOFT_API_CLIENT_ID": ""
+	},
+	"d1_databases": [
+		{
+			"binding": "DISCUSSIONS",
+			"database_name": "campus-pulse-discussions",
+			"database_id": "00000000-0000-0000-0000-000000000000"
+		}
+	],
 	"kv_namespaces": [
 		{
 			"binding": "EVENTS",

@@ -5,10 +5,13 @@
 
 
 // API
-export const API = "https://campus-pulse-worker.vindictivity.workers.dev/api"
+const workerOrigin = window.location.origin === "http://localhost:8788"
+    ? "http://localhost:8787"
+    : "https://campus-pulse-worker.vindictivity.workers.dev";
+export const API = `${workerOrigin}/api`;
 
 // Assets url
-export const ASSETS = "https://campus-pulse-worker.vindictivity.workers.dev/assets/";
+export const ASSETS = `${workerOrigin}/assets/`;
 
 
 // Theme and view preferences (applied early by prefs.js)

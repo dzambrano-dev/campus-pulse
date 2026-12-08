@@ -3,11 +3,14 @@
  * API call for creating accounts
  */
 
-import { jsonError, withSessionCookie, base64ToArrayBuffer } from "../utils.js"
+import { jsonError, withSessionCookie, base64ToArrayBuffer, parseCookies, readSession, saveSession } from "../utils.js"
 
 export async function signup(request, env) {
 	// Only allow POST requests
 	if (request.method !== "POST") return jsonError("Method not allowed", 405);
+	if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") {
+		return jsonError("Send signup details as JSON", 415);
+	}
 
 	try {
 		const { avatar, username } = await request.json();
@@ -20,28 +23,13 @@ export async function signup(request, env) {
 		const existingUsername = await env.USERNAMES.get(normalizedUsername);
 		if (existingUsername) return jsonError("This username already exists");
 
-		// Get session
-		const cookie = request.headers.get("Cookie") || "";
-		const token = cookie.match(/sessionToken=([^;]+)/)?.[1];
-		if (!token) return jsonError("Invalid session", 401);
-
-		const sessionData = await env.SESSIONS.get(token);
-		if (!sessionData) return jsonError("Session expired", 401);
-
-		let parsed;
-		try {
-			parsed = JSON.parse(sessionData);
-		} catch {
-			return jsonError("Invalid session", 401);
+		const { sessionToken } = parseCookies(request.headers.get("Cookie"));
+		const session = await readSession(request, env);
+		if (!session?.onboarding) return jsonError("Invalid onboarding session", 401);
+		const { email, name, userId } = session;
+		if (await env.USERS.get(userId) || await env.EMAILS.get(email)) {
+			return jsonError("Sign in again to continue with your existing profile", 409);
 		}
-
-		if (!parsed.onboarding) return jsonError("Invalid flow", 400);
-
-		const { email, name } = parsed;
-		const normalizedEmail = email.trim().toLowerCase();
-
-		// Generate userId
-		const userId = crypto.randomUUID();
 
 		// Upload avatar to R2
 		const avatarBuffer = base64ToArrayBuffer(avatar);
@@ -53,7 +41,7 @@ export async function signup(request, env) {
 		// Create user record
 		const user = {
 			id: userId,
-			email: normalizedEmail,
+			email,
 			name: name,
 			username: normalizedUsername,
 			previousUsernames: [],
@@ -66,14 +54,14 @@ export async function signup(request, env) {
 
 		// Store data
 		await env.USERS.put(userId, JSON.stringify(user));
-		await env.EMAILS.put(normalizedEmail, userId);
+		await env.EMAILS.put(email, userId);
 		await env.USERNAMES.put(normalizedUsername, userId);
 
 		// Upgrade session to permanent
-		await env.SESSIONS.delete(token);
+		await env.SESSIONS.delete(`verified:${sessionToken}`);
 		const newToken = crypto.randomUUID();
 		const maxAge = 60 * 60 * 24 * 7;
-		await env.SESSIONS.put(newToken, userId, { expirationTtl: maxAge });
+		await saveSession(env, newToken, { userId }, maxAge);
 		return withSessionCookie({ success: true }, newToken, maxAge);
 	} catch (error) {
 		// Handle unexpected errors

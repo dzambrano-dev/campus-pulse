@@ -4,6 +4,8 @@
  */
 
 
+import { microsoftConfigured } from "./security/microsoft.js";
+
 // Create a JSON response with content-type header
 export function json(data, status = 200) {
     return new Response(JSON.stringify(data), {
@@ -23,12 +25,20 @@ export function parseCookies(cookieHeader) {
 	return Object.fromEntries(cookieHeader.split("; ").map(c => c.split("=")));
 }
 
-// Resolve user from auth token
+// The key prefix excludes sessions minted by the old email-only login.
+export async function readSession(request, env) {
+	const { sessionToken } = parseCookies(request.headers.get("Cookie"));
+	if (!sessionToken || !env.SESSIONS || !env.DISCUSSIONS || !microsoftConfigured(env)) return null;
+	return env.SESSIONS.get(`verified:${sessionToken}`, "json");
+}
+
+export async function saveSession(env, token, session, expirationTtl) {
+	await env.SESSIONS.put(`verified:${token}`, JSON.stringify(session), { expirationTtl });
+}
+
 export async function getSessionUser(request, env) {
-	const cookies = parseCookies(request.headers.get("Cookie"));
-	const token = cookies.sessionToken;
-	if (!token) return null;
-	return await env.SESSIONS.get(token);
+	const session = await readSession(request, env);
+	return session && !session.onboarding ? session.userId : null;
 }
 
 // Resolve session cookie
@@ -36,6 +46,7 @@ export function withSessionCookie(responseBody, token, maxAge) {
 	return new Response(JSON.stringify(responseBody), {
 		headers: {
 			"Content-Type": "application/json",
+			"Cache-Control": "no-store",
 			"Set-Cookie": [
 				`sessionToken=${token}`,
 				"HttpOnly",

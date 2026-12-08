@@ -193,3 +193,54 @@
 :root[data-view="clear"] .info-icon {
     color: var(--text);
 }
+
+.event-discussion form,
+.discussion-messages {
+    display: grid;
+    gap: 10px;
+}
+
+.discussion-messages {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 16px;
+}
+
+.discussion-messages li {
+    background: var(--surface-2);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    overflow-wrap: anywhere;
+}
+
+.discussion-messages time {
+    margin-inline-start: 10px;
+    font-size: 0.85rem;
+}
+
+.discussion-messages p {
+    margin-top: 6px;
+    white-space: pre-wrap;
+}
+
+.discussion-messages time,
+.discussion-status,
+.discussion-feedback {
+    color: var(--muted-text);
+}
+
+.discussion-status:empty,
+.discussion-feedback:empty {
+    display: none;
+}
+
+.event-discussion textarea {
+    background: var(--surface-2);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-md);
+    color: var(--text);
+    font: inherit;
+    padding: 10px;
+    resize: vertical;
+}

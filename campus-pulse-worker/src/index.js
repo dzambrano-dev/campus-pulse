@@ -12,6 +12,7 @@
 
 import { createEvent } from "./endpoints/createEvent.js";
 import { deleteEvent } from "./endpoints/deleteEvent.js";
+import { discussion } from "./endpoints/discussion.js";
 import { getEvent } from "./endpoints/getEvent.js";
 import { getEvents } from "./endpoints/getEvents.js";
 import { getInterests } from "./endpoints/getInterests.js";
@@ -27,16 +28,20 @@ import { updateUsername } from "./endpoints/updateUsername.js";
 import { user } from "./endpoints/user.js";
 
 
-const corsHeaders = {
-	"Access-Control-Allow-Origin": "https://dzambrano-dev.github.io",
+const corsDefaults = {
 	"Access-Control-Allow-Methods": "DELETE, GET, POST, OPTIONS",
 	"Access-Control-Allow-Headers": "Content-Type",
-	"Access-Control-Allow-Credentials": "true"
+	"Access-Control-Allow-Credentials": "true",
+	"Vary": "Origin"
 }
 
 
 export default {
 	async fetch(request, env) {
+		const corsHeaders = {
+			...corsDefaults,
+			"Access-Control-Allow-Origin": env.FRONTEND_ORIGIN || "https://dzambrano-dev.github.io"
+		};
 		// Handle browser preflight request (OPTIONS)
 		if (request.method === "OPTIONS") {
 			return new Response(null, { status: 204, headers: corsHeaders });
@@ -50,23 +55,25 @@ export default {
 
 		// Route each request to the appropriate handler
 		// Unknown routes return 404
+		const respond = response => addCors(response, corsHeaders);
 		switch (url.pathname) {
-			case "/api/create-event": return addCors(await createEvent(request, env));
-			case "/api/delete-event": return addCors(await deleteEvent(request, env));
-			case "/api/get-event": return addCors(await getEvent(request, env));
-			case "/api/get-events": return addCors(await getEvents(request, env));
-			case "/api/get-interests": return addCors(await getInterests(request, env));
-			case "/api/get-user": return addCors(await getUser(request, env));
-			case "/api/get-user-id": return addCors(await getUserId(request, env));
-			case "/api/login": return addCors(await login(request, env));
-			case "/api/logout": return addCors(await logout(request, env));
-			case "/api/signup": return addCors(await signup(request, env));
-			case "/api/toggle-organizer": return addCors(await toggleOrganizer(request, env));
-			case "/api/user": return addCors(await user(request, env));
-			case "/api/update-avatar": return addCors(await updateAvatar(request, env));
-			case "/api/update-interests": return addCors(await updateInterests(request, env));
-			case "/api/update-username": return addCors(await updateUsername(request, env));
-			case "/api/health": return addCors(Response.json({ status: "OK" }));  // Used to check if API is alive
+			case "/api/create-event": return respond(await createEvent(request, env));
+			case "/api/delete-event": return respond(await deleteEvent(request, env));
+			case "/api/discussion": return respond(await discussion(request, env));
+			case "/api/get-event": return respond(await getEvent(request, env));
+			case "/api/get-events": return respond(await getEvents(request, env));
+			case "/api/get-interests": return respond(await getInterests(request, env));
+			case "/api/get-user": return respond(await getUser(request, env));
+			case "/api/get-user-id": return respond(await getUserId(request, env));
+			case "/api/login": return respond(await login(request, env));
+			case "/api/logout": return respond(await logout(request, env));
+			case "/api/signup": return respond(await signup(request, env));
+			case "/api/toggle-organizer": return respond(await toggleOrganizer(request, env));
+			case "/api/user": return respond(await user(request, env));
+			case "/api/update-avatar": return respond(await updateAvatar(request, env));
+			case "/api/update-interests": return respond(await updateInterests(request, env));
+			case "/api/update-username": return respond(await updateUsername(request, env));
+			case "/api/health": return respond(Response.json({ status: "OK" }));  // Used to check if API is alive
 
 			default: return new Response("Not Found", { status: 404, headers: corsHeaders });
 		}
@@ -74,7 +81,7 @@ export default {
 };
 
 // Add CORS headers to a response
-function addCors(response) {
+function addCors(response, corsHeaders) {
 	const headers = new Headers(response.headers);
 
 	// Attach all defined CORS headers

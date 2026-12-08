@@ -14,7 +14,7 @@ export async function logout(request, env) {
 		const token = cookies.sessionToken;
 
 		// Delete session from KV
-		if (token) await env.SESSIONS.delete(token);
+		if (token) await env.SESSIONS.delete(`verified:${token}`);
 
 		// Clear cookie from browser
 		return new Response(JSON.stringify({ success: true }), {

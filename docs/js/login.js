@@ -30,11 +30,13 @@ const usernameInput = document.getElementById("username-input");
 const policyCheckbox = document.getElementById("policy-checkbox");
 
 // Outlook
+const microsoftApiClientId = ""; // Set to the Campus Pulse API registration's application ID.
+const apiScope = `api://${microsoftApiClientId}/access_as_user`;
 const msalConfig = {
     auth: {
         clientId: "c066d985-9f9b-45b2-b198-8c4b7147f8bb",
         authority: "https://login.microsoftonline.com/d175679b-acd3-4644-be82-af041982977a",
-        redirectUri: window.location.origin + "/campus-pulse/"
+        redirectUri: new URL("./", window.location.href).href
     }
 };
 
@@ -56,6 +58,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     } catch (error) {
         console.error("Redirect error:", error);
+        displayLoginError("Microsoft sign-in failed. Please try again.");
+        return;
     }
 
     // Normal session check
@@ -122,45 +126,64 @@ function init() {
     });
 }
 
-async function handleOutlookAuth(event) {
+function displayLoginError(message) {
+    showLogin();
+    document.body.classList.remove("fade-out");
+    setLoading(outlookButton, false);
+    showError(authError, message);
+}
+
+async function handleOutlookAuth() {
+    if (!microsoftApiClientId) {
+        displayLoginError("Microsoft sign-in is not configured.");
+        return;
+    }
     setLoading(outlookButton, true);
     document.body.classList.add("fade-out");
-    setTimeout(() => {
-        msalInstance.loginRedirect({
-            scopes: ["User.Read"]
-        });
-    }, 250);
+    try {
+        await msalInstance.loginRedirect({ scopes: ["User.Read"] });
+    } catch {
+        displayLoginError("Microsoft sign-in failed. Please try again.");
+    }
 }
 
 async function handleMicrosoftUser(response) {
     const account = response?.account;
 
-    if (!account || !account.username) {
-        showError(authError, "Microsoft login failed");
+    if (!account || !microsoftApiClientId) {
+        displayLoginError("Microsoft sign-in could not be completed.");
         return;
     }
 
-    const email = account.username;
     const name = account.name;
 
     if (name && !usernameInput.value) {
         usernameInput.value = name.toLowerCase().replace(/\s+/g, "").slice(0, 20);
     }
-    await set_outlook_avatar(response);
-
     try {
+        let apiToken = response;
+        if (!response.scopes?.some(scope => scope === apiScope || scope === "access_as_user")) {
+            try {
+                apiToken = await msalInstance.acquireTokenSilent({ account, scopes: [apiScope] });
+            } catch (error) {
+                if (!(error instanceof msal.InteractionRequiredAuthError)) throw error;
+                await msalInstance.acquireTokenRedirect({ account, scopes: [apiScope] });
+                return;
+            }
+        }
+
         const endpoint = `${API}/login`;
         const res = await fetch(endpoint, {
             method: "POST",
             credentials: "include",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, name })
+            body: JSON.stringify({ accessToken: apiToken.accessToken })
         });
 
         const data = await safeJson(res);
 
         if (!res.ok) {
-            showError(authError, data.error || "Login failed");
+            displayLoginError(data?.error || "Login failed");
             return;
         }
 
@@ -169,10 +192,16 @@ async function handleMicrosoftUser(response) {
             setTimeout(() => redirect("app.html"), 300);
         } else if (data.status === "needs_username") {
             showSignup();
+            try {
+                const graphToken = await msalInstance.acquireTokenSilent({ account, scopes: ["User.Read"] });
+                await set_outlook_avatar(graphToken);
+            } catch {
+                // The existing avatar picker is available when Graph has no photo.
+            }
         }
     } catch (error) {
         console.error(error);
-        showError(authError, "Authentication failed");
+        displayLoginError("Authentication failed");
     }
 }
 
@@ -189,10 +218,11 @@ async function set_outlook_avatar(response) {
             }
         );
 
-        if (!photoRes.ok) return;
+        if (!photoRes.ok || window.selectedAvatar) return;
         const blob = await photoRes.blob();
         const file = new File([blob], "avatar", { type: blob.type });
         const webp = await convertToWebP(file);
+        if (window.selectedAvatar) return;
         avatarPreview.src = webp;
         window.selectedAvatar = webp;
     } catch (err) {
