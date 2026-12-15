@@ -65,6 +65,27 @@ describe('Campus Pulse Worker', () => {
 		expect(await (await api('health')).json()).toEqual({ status: 'OK' });
 	});
 
+	it('demo login is off by default, then signs in existing and new usernames', async () => {
+		const off = { ...bindings, DEMO_MODE: 'false' };
+		expect((await api('demo-login', { config: off })).status).toBe(404);
+		expect((await api('demo-login', { body: { username: 'campuser' }, config: off })).status).toBe(404);
+
+		const demo = { ...bindings, DEMO_MODE: 'true' };
+		expect(await (await api('demo-login', { config: demo })).json()).toEqual({ enabled: true });
+		expect((await api('demo-login', { body: { username: 'bad name!' }, config: demo })).status).toBe(400);
+
+		const fresh = await api('demo-login', { body: { username: 'DemoUser1' }, config: demo });
+		expect(await fresh.json()).toEqual({ status: 'needs_username', username: 'demouser1' });
+		const avatar = 'data:image/webp;base64,AA==';
+		const signup = await api('signup', { cookie: cookieFrom(fresh), body: { avatar, username: 'demouser1' } });
+		expect(signup.status).toBe(200);
+		expect((await (await api('user', { cookie: cookieFrom(signup) })).json()).username).toBe('demouser1');
+
+		const again = await api('demo-login', { body: { username: 'demouser1' }, config: demo });
+		expect(await again.json()).toEqual({ status: 'complete' });
+		expect((await api('user', { cookie: cookieFrom(again) })).status).toBe(200);
+	});
+
 	it('rejects missing configuration and invalid Microsoft proofs', async () => {
 		const body = { accessToken: await proof() };
 		expect((await api('login', { body, config: { ...bindings, MICROSOFT_API_CLIENT_ID: '' } })).status).toBe(503);

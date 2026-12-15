@@ -18,6 +18,9 @@ const signupCard = document.getElementById("signup-card");
 
 // Buttons
 const outlookButton = document.getElementById("outlook-button");
+const demoLoginForm = document.getElementById("demo-login");
+const demoLoginButton = document.getElementById("demo-login-button");
+const demoUsernameInput = document.getElementById("demo-username-input");
 const signupSubmitButton = document.getElementById("signup-submit-button");
 
 // Errors
@@ -74,6 +77,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // Show login page
     showLogin();
+    showDemoLoginIfEnabled();
 });
 
 // Initialize UI
@@ -86,6 +90,7 @@ function init() {
     // UI navigation
     signupSubmitButton.addEventListener("click", handleSignupSubmit);
     outlookButton.addEventListener("click", handleOutlookAuth);
+    demoLoginForm.addEventListener("submit", handleDemoLogin);
     usernameInput.addEventListener("keydown", (event) => {
         if (event.key === "Enter") {
             event.preventDefault();
@@ -124,6 +129,43 @@ function init() {
         avatarPreview.src = webp;
         window.selectedAvatar = webp;
     });
+}
+
+// The Worker answers only while DEMO_MODE is on.
+async function showDemoLoginIfEnabled() {
+    try {
+        const res = await fetch(`${API}/demo-login`, { credentials: "include" });
+        demoLoginForm.hidden = !res.ok;
+    } catch {}
+}
+
+async function handleDemoLogin(event) {
+    event.preventDefault();
+    clearErrors(authError);
+    setLoading(demoLoginButton, true);
+    try {
+        const res = await fetch(`${API}/demo-login`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username: demoUsernameInput.value })
+        });
+        const data = await safeJson(res);
+        setLoading(demoLoginButton, false);
+
+        if (!res.ok) {
+            showError(authError, data?.error || "Login failed");
+        } else if (data.status === "complete") {
+            document.body.classList.add("fade-out");
+            setTimeout(() => redirect("app.html"), 300);
+        } else if (data.status === "needs_username") {
+            usernameInput.value = data.username;
+            showSignup();
+        }
+    } catch {
+        setLoading(demoLoginButton, false);
+        showError(authError, "Network error");
+    }
 }
 
 function displayLoginError(message) {

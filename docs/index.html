@@ -40,6 +40,13 @@
                         </button>
                         <div class="error" id="auth-error" role="alert"></div>
                         <p class="oauth-hint">For CSULB students, faculty and staff</p>
+
+                        <!-- Demo username sign-in, shown only when the Worker has DEMO_MODE on -->
+                        <form class="card-actions" id="demo-login" hidden>
+                            <label class="sr-only" for="demo-username-input">Demo username</label>
+                            <input id="demo-username-input" type="text" placeholder="Or enter a username (demo)" autocomplete="username" minlength="5" maxlength="20" pattern="[A-Za-z0-9]{5,20}" required>
+                            <button type="submit" class="primary-button" id="demo-login-button">Continue</button>
+                        </form>
                     </div>
                 </div>
             </div>

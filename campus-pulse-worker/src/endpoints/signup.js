@@ -27,7 +27,7 @@ export async function signup(request, env) {
 		const session = await readSession(request, env);
 		if (!session?.onboarding) return jsonError("Invalid onboarding session", 401);
 		const { email, name, userId } = session;
-		if (await env.USERS.get(userId) || await env.EMAILS.get(email)) {
+		if (await env.USERS.get(userId) || (email && await env.EMAILS.get(email))) {
 			return jsonError("Sign in again to continue with your existing profile", 409);
 		}
 
@@ -49,12 +49,12 @@ export async function signup(request, env) {
 			role: "user",
 			interests: [],
 			createdEvents: [],
-			oauth: true
+			oauth: Boolean(email)
 		};
 
 		// Store data
 		await env.USERS.put(userId, JSON.stringify(user));
-		await env.EMAILS.put(email, userId);
+		if (email) await env.EMAILS.put(email, userId);
 		await env.USERNAMES.put(normalizedUsername, userId);
 
 		// Upgrade session to permanent

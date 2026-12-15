@@ -12,6 +12,7 @@
 
 import { createEvent } from "./endpoints/createEvent.js";
 import { deleteEvent } from "./endpoints/deleteEvent.js";
+import { demoLogin } from "./endpoints/demoLogin.js";
 import { discussion } from "./endpoints/discussion.js";
 import { getEvent } from "./endpoints/getEvent.js";
 import { getEvents } from "./endpoints/getEvents.js";
@@ -59,6 +60,7 @@ export default {
 		switch (url.pathname) {
 			case "/api/create-event": return respond(await createEvent(request, env));
 			case "/api/delete-event": return respond(await deleteEvent(request, env));
+			case "/api/demo-login": return respond(await demoLogin(request, env));
 			case "/api/discussion": return respond(await discussion(request, env));
 			case "/api/get-event": return respond(await getEvent(request, env));
 			case "/api/get-events": return respond(await getEvents(request, env));

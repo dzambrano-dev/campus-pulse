@@ -144,6 +144,14 @@
     height: 18px;
 }
 
+#demo-login {
+    margin-top: 8px;
+}
+
+#demo-login[hidden] {
+    display: none;
+}
+
 .oauth-hint {
     font-size: 0.8125rem;
     color: var(--subtle-text);
@@ -222,7 +230,8 @@
     visibility: hidden;
 }
 
-#username-input {
+#username-input,
+#demo-username-input {
     text-align: center;
     background: var(--surface-2);
 }

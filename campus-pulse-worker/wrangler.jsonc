@@ -16,7 +16,9 @@
 	"vars": {
 		"MICROSOFT_TENANT_ID": "d175679b-acd3-4644-be82-af041982977a",
 		"MICROSOFT_SPA_CLIENT_ID": "7f6e2f9e-9c4a-4aab-88d0-e95ce724e9dc",
-		"MICROSOFT_API_CLIENT_ID": "52e3a1fb-072c-4588-b2c7-f384a640cb89"
+		"MICROSOFT_API_CLIENT_ID": "52e3a1fb-072c-4588-b2c7-f384a640cb89",
+		// Username-only demo sign-in: anyone can use any username. Set to "false" after presenting.
+		"DEMO_MODE": "true"
 	},
 	"d1_databases": [
 		{
