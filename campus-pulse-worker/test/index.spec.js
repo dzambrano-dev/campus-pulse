@@ -4,7 +4,7 @@ import worker from '../src/index.js';
 
 const tenant = 'd175679b-acd3-4644-be82-af041982977a';
 const audience = '10000000-0000-4000-8000-000000000001';
-const spa = '52e3a1fb-072c-4588-b2c7-f384a640cb89';
+const spa = '7f6e2f9e-9c4a-4aab-88d0-e95ce724e9dc';
 const firstOid = '20000000-0000-4000-8000-000000000001';
 const secondOid = '20000000-0000-4000-8000-000000000002';
 const issuer = `https://login.microsoftonline.com/${tenant}/v2.0`;

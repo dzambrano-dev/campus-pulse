@@ -30,11 +30,11 @@ const usernameInput = document.getElementById("username-input");
 const policyCheckbox = document.getElementById("policy-checkbox");
 
 // Outlook
-const microsoftApiClientId = "7f6e2f9e-9c4a-4aab-88d0-e95ce724e9dc"; // Set to the Campus Pulse API registration's application ID.
+const microsoftApiClientId = "52e3a1fb-072c-4588-b2c7-f384a640cb89"; // Set to the Campus Pulse API registration's application ID.
 const apiScope = `api://${microsoftApiClientId}/access_as_user`;
 const msalConfig = {
     auth: {
-        clientId: "52e3a1fb-072c-4588-b2c7-f384a640cb89",
+        clientId: "7f6e2f9e-9c4a-4aab-88d0-e95ce724e9dc",
         authority: "https://login.microsoftonline.com/d175679b-acd3-4644-be82-af041982977a",
         redirectUri: new URL("./", window.location.href).href
     }
